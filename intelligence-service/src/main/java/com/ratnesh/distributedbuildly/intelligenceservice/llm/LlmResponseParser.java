@@ -1,5 +1,6 @@
 package com.ratnesh.distributedbuildly.intelligenceservice.llm;
 
+import com.ratnesh.distributedbuildly.commonlib.enums.ChatEventStatus;
 import com.ratnesh.distributedbuildly.commonlib.enums.ChatEventType;
 import com.ratnesh.distributedbuildly.intelligenceservice.entity.ChatEvent;
 import com.ratnesh.distributedbuildly.intelligenceservice.entity.ChatMessage;
@@ -59,6 +60,7 @@ public class LlmResponseParser {
                 case "message" -> builder.type(ChatEventType.MESSAGE);
                 case "file" -> {
                     builder.type(ChatEventType.FILE_EDIT);
+                    builder.status(ChatEventStatus.PENDING);
                     builder.filePath(attrMap.get("path")); // Required for files
 //                    builder.content(null);
                 }

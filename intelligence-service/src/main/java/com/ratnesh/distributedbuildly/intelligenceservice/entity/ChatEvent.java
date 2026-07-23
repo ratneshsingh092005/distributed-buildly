@@ -1,5 +1,6 @@
 package com.ratnesh.distributedbuildly.intelligenceservice.entity;
 
+import com.ratnesh.distributedbuildly.commonlib.enums.ChatEventStatus;
 import com.ratnesh.distributedbuildly.commonlib.enums.ChatEventType;
 import jakarta.persistence.*;
 import lombok.*;
@@ -38,5 +39,10 @@ public class ChatEvent {
     @Column(columnDefinition = "text")
     String metadata;
 
+    String sagaId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    ChatEventStatus status;
 }
 

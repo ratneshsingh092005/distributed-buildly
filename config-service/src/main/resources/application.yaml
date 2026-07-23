@@ -3,3 +3,6 @@ spring:
     name: config-service
 
  
+
+server:
+  port: 8888

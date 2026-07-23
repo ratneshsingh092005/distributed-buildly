@@ -4,6 +4,7 @@ import com.ratnesh.distributedbuildly.commonlib.dto.UserDto;
 import com.ratnesh.distributedbuildly.commonlib.enums.ChatEventType;
 import com.ratnesh.distributedbuildly.commonlib.enums.MessageRole;
 import com.ratnesh.distributedbuildly.commonlib.error.ResourceNotFoundException;
+import com.ratnesh.distributedbuildly.commonlib.event.FileStoreRequestEvent;
 import com.ratnesh.distributedbuildly.commonlib.security.AuthUtil;
 import com.ratnesh.distributedbuildly.intelligenceservice.client.WorkspaceClient;
 import com.ratnesh.distributedbuildly.intelligenceservice.dto.chat.StreamResponse;
@@ -25,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.metadata.Usage;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -33,6 +35,7 @@ import reactor.core.scheduler.Schedulers;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
@@ -52,6 +55,7 @@ public class AiGenerationServiceImpl implements AiGenerationService {
     private final UsageLogRepository usageLogRepository;
     private final UsageService usageService;
     private final WorkspaceClient workspaceClient;
+    private final KafkaTemplate<String,Object> kafkaTemplate;
 
 
     @Override
@@ -100,7 +104,7 @@ public class AiGenerationServiceImpl implements AiGenerationService {
                 .doOnComplete(()->{
                     Schedulers.boundedElastic().schedule(()->{
                         Long duration = (endTime.get() - startTime)/1000;
-                        finalizeChats(userMessage,chatSession,fullResponseBuffer.toString(),duration,usageRef.get());
+                        finalizeChats(userMessage,chatSession,fullResponseBuffer.toString(),duration,usageRef.get(),userId);
                     });
                 })
                 .doOnError(error -> log.error("Error during streaming for projectId: {}", projectId))
@@ -112,7 +116,7 @@ public class AiGenerationServiceImpl implements AiGenerationService {
     }
 
 
-    private void finalizeChats(String userMessage, ChatSession chatSession, String fullText, Long duration,Usage usage) {
+    private void finalizeChats(String userMessage, ChatSession chatSession, String fullText, Long duration,Usage usage,Long userId) {
         Long projectId = chatSession.getId().getProjectId();
 
         if(usage != null) {
@@ -148,10 +152,20 @@ public class AiGenerationServiceImpl implements AiGenerationService {
                         .build()
         );
 
-//        chatEventList.stream()
-//                .filter(e -> e.getType() == ChatEventType.FILE_EDIT)
-//                .forEach(e -> projectFileService.saveFile(projectId, e.getFilePath(), e.getContent()));
-//TODO
+        chatEventList.stream()
+                .filter(e -> e.getType() == ChatEventType.FILE_EDIT)
+                .forEach(e -> {
+                    String sagaId = UUID.randomUUID().toString();
+                    e.setSagaId(sagaId);
+                    FileStoreRequestEvent requestEvent = new FileStoreRequestEvent(
+                            projectId,
+                            sagaId,
+                            e.getFilePath(),
+                            e.getContent(),
+                            userId
+                    );
+                    kafkaTemplate.send("file-storage-request-event","project-"+projectId,requestEvent);
+                });
         chatEventRepository.saveAll(chatEventList);
     }
 
