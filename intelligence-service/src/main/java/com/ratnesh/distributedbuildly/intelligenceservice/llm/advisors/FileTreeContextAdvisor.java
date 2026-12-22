@@ -1,3 +1,4 @@
+
 package com.ratnesh.distributedbuildly.intelligenceservice.llm.advisors;
 
 import com.ratnesh.distributedbuildly.commonlib.dto.FileNodeDto;
@@ -26,18 +27,34 @@ public class FileTreeContextAdvisor implements StreamAdvisor {
 
     private final WorkspaceClient workspaceClient;
 
-
     @Override
-    public Flux<ChatClientResponse> adviseStream(ChatClientRequest request, StreamAdvisorChain streamAdvisorChain) {
+    public Flux<ChatClientResponse> adviseStream(
+            ChatClientRequest request,
+            StreamAdvisorChain streamAdvisorChain
+    ) {
         Map<String, Object> context = request.context();
-        Long projectId = Long.parseLong(context.getOrDefault("projectId", 0).toString());
 
-        ChatClientRequest augmentedChatClientRequest = augmentRequestWithFileTree(request, projectId);
+        Long projectId = Long.parseLong(
+                context.get("projectId").toString()
+        );
+
+        String authorization = context.get("authorization").toString();
+
+        ChatClientRequest augmentedChatClientRequest =
+                augmentRequestWithFileTree(
+                        request,
+                        projectId,
+                        authorization
+                );
 
         return streamAdvisorChain.nextStream(augmentedChatClientRequest);
     }
 
-    private ChatClientRequest augmentRequestWithFileTree(ChatClientRequest request, Long projectId) {
+    private ChatClientRequest augmentRequestWithFileTree(
+            ChatClientRequest request,
+            Long projectId,
+            String authorization
+    ) {
 
         List<Message> incomingMessages = request.prompt().getInstructions();
 
@@ -57,18 +74,25 @@ public class FileTreeContextAdvisor implements StreamAdvisor {
             allMessages.add(systemMessage);
         }
 
-        List<FileNodeDto> fileTree = workspaceClient.getFileTree(projectId).files();
-        String fileTreeContext = "\n\n ---- FILE_TREE ----\n"+fileTree.toString();
+        // Fetch project file tree from Workspace Service
+        List<FileNodeDto> fileTree =
+                workspaceClient.getFileTree(projectId, authorization).files();
+
+        String fileTreeContext =
+                "\n\n ---- FILE_TREE ----\n" + fileTree;
+
         allMessages.add(new SystemMessage(fileTreeContext));
 
+        // Add original user messages
         allMessages.addAll(userMessages);
 
-        return request
-                .mutate()
-                .prompt(new Prompt(allMessages, request.prompt().getOptions()))
+        return request.mutate()
+                .prompt(new Prompt(
+                        allMessages,
+                        request.prompt().getOptions()
+                ))
                 .build();
     }
-
 
     @Override
     public String getName() {
@@ -80,12 +104,3 @@ public class FileTreeContextAdvisor implements StreamAdvisor {
         return 0;
     }
 }
-
-
-
-
-
-
-//caching prompts
-// System Prompt + File Tree + User message
-

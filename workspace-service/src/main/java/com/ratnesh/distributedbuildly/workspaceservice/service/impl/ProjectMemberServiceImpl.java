@@ -2,6 +2,7 @@ package com.ratnesh.distributedbuildly.workspaceservice.service.impl;
 
 
 import com.ratnesh.distributedbuildly.commonlib.dto.UserDto;
+import com.ratnesh.distributedbuildly.commonlib.error.BadRequestException;
 import com.ratnesh.distributedbuildly.commonlib.error.ResourceNotFoundException;
 import com.ratnesh.distributedbuildly.commonlib.security.AuthUtil;
 import com.ratnesh.distributedbuildly.workspaceservice.client.AccountClient;
@@ -11,10 +12,10 @@ import com.ratnesh.distributedbuildly.workspaceservice.dto.MemberResponse.Update
 import com.ratnesh.distributedbuildly.workspaceservice.entity.Project;
 import com.ratnesh.distributedbuildly.workspaceservice.entity.ProjectMember;
 import com.ratnesh.distributedbuildly.workspaceservice.entity.ProjectMemberId;
-import com.ratnesh.distributedbuildly.workspaceservice.mapper.ProjectMemberMapper;
 import com.ratnesh.distributedbuildly.workspaceservice.repository.ProjectMemberRepository;
 import com.ratnesh.distributedbuildly.workspaceservice.repository.ProjectRepository;
 import com.ratnesh.distributedbuildly.workspaceservice.service.ProjectMemberService;
+import jakarta.transaction.Transactional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -27,11 +28,11 @@ import java.util.List;
 @Service
 @FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
 @RequiredArgsConstructor
+@Transactional
 public class ProjectMemberServiceImpl implements ProjectMemberService {
 
     ProjectMemberRepository projectMemberRepository;
     ProjectRepository projectRepository;
-    ProjectMemberMapper projectMemberMapper;
     AuthUtil authUtil;
     AccountClient accountClient;
 
@@ -39,16 +40,11 @@ public class ProjectMemberServiceImpl implements ProjectMemberService {
     @PreAuthorize("@security.canViewMembers(#projectId)")
     public List<MemberResponse> getProjectMembers(Long projectId) {
 
-        Long userId = authUtil.getCurrentUserId();
-        Project project = getAccessibleProjectById(projectId,userId);
-
         return
                 projectMemberRepository.findByIdProjectId(projectId)
-                .stream()
-                .map(projectMemberMapper::toProjectMemberResponseFromMember)
-                .toList();
-
-
+                        .stream()
+                        .map(this::toMemberResponse)
+                        .toList();
 
     }
 
@@ -60,17 +56,16 @@ public class ProjectMemberServiceImpl implements ProjectMemberService {
 
         Project project = getAccessibleProjectById(projectId,userId);
 
-        UserDto invitee = accountClient.getUserByEmail(request.username()).orElseThrow(
-                ()-> new ResourceNotFoundException("User",request.username())
-        );
-        if(invitee.id().equals(userId)){
-            throw  new RuntimeException("Cannot invite yourself");
+
+        if(request.userId().equals(userId)){
+            throw  new BadRequestException("You cannot invite yourself.");
+
         }
 
-        ProjectMemberId projectMemberId = new ProjectMemberId(projectId,invitee.id()) ;
+        ProjectMemberId projectMemberId = new ProjectMemberId(projectId,request.userId()) ;
 
         if(projectMemberRepository.existsById(projectMemberId)){
-            throw new RuntimeException("Cannot invite once again");
+            throw new BadRequestException("User is already a member of this project.");
         }
 
         ProjectMember projectMember = ProjectMember.builder()
@@ -81,7 +76,8 @@ public class ProjectMemberServiceImpl implements ProjectMemberService {
                 .build();
 
         projectMemberRepository.save(projectMember);
-        return projectMemberMapper.toProjectMemberResponseFromMember(projectMember);
+
+        return toMemberResponse(projectMember);
     }
 
     @Override
@@ -89,38 +85,84 @@ public class ProjectMemberServiceImpl implements ProjectMemberService {
 
     public MemberResponse updateMemberRole(Long projectId, Long memberId, UpdateMemberRoleRequest request) {
 
-        Long userId = authUtil.getCurrentUserId();
-
-        Project project = getAccessibleProjectById(projectId,userId);
-
         ProjectMemberId projectMemberId = new ProjectMemberId(projectId,memberId) ;
-        ProjectMember projectMember = projectMemberRepository.findById(projectMemberId).orElseThrow();
+        ProjectMember projectMember = projectMemberRepository.findById(projectMemberId)
+                .orElseThrow(() -> new ResourceNotFoundException("Project Member", memberId.toString()));
 
         projectMember.setProjectRole(request.role());
 
         projectMemberRepository.save(projectMember);
 
-        return projectMemberMapper.toProjectMemberResponseFromMember(projectMember);
+        return toMemberResponse(projectMember);
     }
 
     @Override
     @PreAuthorize("@security.canManageMembers(#projectId)")
 
     public void removeProjectMember(Long projectId, Long memberId) {
-        Long userId = authUtil.getCurrentUserId();
-
-        Project project = getAccessibleProjectById(projectId,userId);
 
         ProjectMemberId projectMemberId = new ProjectMemberId(projectId,memberId) ;
-        if (!projectMemberRepository.existsById(projectMemberId)){
-            throw new RuntimeException("Member not found in project");
+        ProjectMember projectMember = projectMemberRepository.findById(projectMemberId)
+                .orElseThrow(() -> new ResourceNotFoundException("Project Member", memberId.toString()));
+
+        projectMemberRepository.delete(projectMember);
+    }
+
+    @Override
+    public void acceptInvitation(Long projectId) {
+
+        Long userId = authUtil.getCurrentUserId();
+
+        ProjectMemberId id = new ProjectMemberId(projectId, userId);
+
+        ProjectMember member = projectMemberRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Invitation", projectId.toString()));
+
+        if (member.getAcceptedAt() != null) {
+            throw new BadRequestException("Invitation already accepted.");
         }
-        projectMemberRepository.deleteById(projectMemberId);
+
+        member.setAcceptedAt(Instant.now());
+
+        projectMemberRepository.save(member);
+    }
+
+    @Override
+    public void declineInvitation(Long projectId) {
+
+        Long userId = authUtil.getCurrentUserId();
+
+        ProjectMemberId id = new ProjectMemberId(projectId, userId);
+
+        ProjectMember member = projectMemberRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Invitation", projectId.toString()));
+
+        if (member.getAcceptedAt() != null) {
+            throw new BadRequestException("Invitation already accepted.");
+        }
+
+        projectMemberRepository.delete(member);
+    }
+
+    private MemberResponse toMemberResponse(ProjectMember member) {
+
+        Long userId = member.getId().getUserId();
+
+        UserDto user = accountClient.getUserById(userId);
+
+        return new MemberResponse(
+                userId,
+                user.username(),
+                user.name(),
+                member.getProjectRole(),
+                member.getInvitedAt()
+        );
     }
 
 
-    public Project getAccessibleProjectById(Long projectId, Long userId) {
-        return projectRepository.findAccessibleProjectById(projectId, userId).orElseThrow();
+    private Project getAccessibleProjectById(Long projectId, Long userId) {
+        return projectRepository.findAccessibleProjectById(projectId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Project", projectId.toString()));
     }
 
 }

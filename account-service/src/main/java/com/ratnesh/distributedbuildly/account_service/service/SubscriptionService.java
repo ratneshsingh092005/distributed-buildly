@@ -11,7 +11,7 @@ public interface SubscriptionService {
     SubscriptionResponse getMySubscription();
 
 
-    void activateSubscription(Long userId, Long planId, String gatewaySubscriptionId, String customerId);
+    void activateSubscription(Long userId, Long planId, String gatewaySubscriptionId);
 
     void updateSubscription(String gatewaySubscriptionId, SubscriptionStatus status, Instant periodStart, Instant periodEnd, Boolean cancelAtPeriodEnd, Long planId);
 

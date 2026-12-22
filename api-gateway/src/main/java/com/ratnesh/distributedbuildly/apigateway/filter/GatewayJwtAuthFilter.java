@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.ratnesh.distributedbuildly.apigateway.config.SecurityProperties;
 import com.ratnesh.distributedbuildly.apigateway.service.JwtService;
-import com.ratnesh.distributedbuildly.commonlib.error.ApiError;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -49,8 +48,10 @@ public class GatewayJwtAuthFilter implements GlobalFilter, Ordered {
         String header = request.getHeaders().getFirst("Authorization");
         if (header==null || !header.startsWith("Bearer ")){
             log.error("Missing or invalid Authorization header for path : {}", path);
-            return sendErrorResponse(exchange,HttpStatus.UNAUTHORIZED,"Missing or invalid Authorization header");
+            exchange.getResponse()
+                    .setStatusCode(HttpStatus.UNAUTHORIZED);
 
+            return exchange.getResponse().setComplete();
         }
 
         String token = header.split("Bearer ")[1];
@@ -61,30 +62,17 @@ public class GatewayJwtAuthFilter implements GlobalFilter, Ordered {
 
         } catch (Exception e) {
             log.error("JWT validation failed: {}",e.getMessage());
-            return sendErrorResponse(exchange,HttpStatus.UNAUTHORIZED,e.getMessage());
+
+            exchange.getResponse()
+                    .setStatusCode(HttpStatus.UNAUTHORIZED);
+            return exchange.getResponse().setComplete();
+
         }
 
         return chain.filter(exchange);
 
     }
 
-    private Mono<Void> sendErrorResponse(ServerWebExchange exchange, HttpStatus status, String message) {
-        exchange.getResponse().setStatusCode(status);
-        exchange.getResponse()
-                .getHeaders()
-                .setContentType(MediaType.APPLICATION_JSON);
-        ApiError apiError = new ApiError(status, message);
-
-        try {
-            byte[] bytes = objectMapper.writeValueAsBytes(apiError);
-            DataBuffer buffer = exchange.getResponse().bufferFactory().wrap(bytes);
-            //json
-            return exchange.getResponse().writeWith(Mono.just(buffer));
-        } catch (Exception e) {
-            log.error("Error serializing gateway error response", e);
-            return exchange.getResponse().setComplete();
-        }
-    }
 
     @Override
     public int getOrder() {

@@ -1,3 +1,4 @@
+
 package com.ratnesh.distributedbuildly.intelligenceservice.controller;
 
 import com.ratnesh.distributedbuildly.intelligenceservice.dto.chat.ChatRequest;
@@ -6,6 +7,8 @@ import com.ratnesh.distributedbuildly.intelligenceservice.dto.chat.StreamRespons
 import com.ratnesh.distributedbuildly.intelligenceservice.service.AiGenerationService;
 import com.ratnesh.distributedbuildly.intelligenceservice.service.ChatService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.codec.ServerSentEvent;
@@ -17,25 +20,36 @@ import java.util.List;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/chat")
+@Slf4j
 public class ChatController {
+
     private final AiGenerationService aiGenerationService;
     private final ChatService chatService;
-    @PostMapping(value = "/stream",produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+
+    @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<ServerSentEvent<StreamResponse>> streamChat(
-            @RequestBody ChatRequest request
-    ){
-        return aiGenerationService.streamResponse(request.message(),request.projectId())
-//                we get Flux<String> but we want Flux<ServerSentEvent<String>> so map it
+            @RequestBody ChatRequest request,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization
+    ) {
+
+        return aiGenerationService.streamResponse(
+                        request.message(),
+                        request.projectId(),
+                        authorization
+                )
                 .map(data -> ServerSentEvent.<StreamResponse>builder()
                         .data(data)
                         .build()
                 );
     }
 
+
     @GetMapping("/projects/{projectId}")
     public ResponseEntity<List<ChatResponse>> getChatHistory(
             @PathVariable Long projectId
-    ){
-        return ResponseEntity.ok(chatService.getProjectChatHistory(projectId));
+    ) {
+        return ResponseEntity.ok(
+                chatService.getProjectChatHistory(projectId)
+        );
     }
 }

@@ -6,6 +6,8 @@ public record PlanDto(
         Integer maxProjects,
         Integer maxTokensPerDay,
         Boolean unlimitedAi,
-        String price
+        Long price,
+        String currency
+
 ) {
 }

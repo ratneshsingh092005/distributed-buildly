@@ -5,6 +5,7 @@ import com.ratnesh.distributedbuildly.commonlib.enums.ProjectPermission;
 import com.ratnesh.distributedbuildly.workspaceservice.dto.project.ProjectRequest;
 import com.ratnesh.distributedbuildly.workspaceservice.dto.project.ProjectResponse;
 import com.ratnesh.distributedbuildly.workspaceservice.dto.project.ProjectSummaryResponse;
+import com.ratnesh.distributedbuildly.workspaceservice.dto.project.ProjectUpdateRequest;
 
 import java.util.List;
 
@@ -15,7 +16,7 @@ public interface ProjectService {
 
     ProjectResponse createProject(ProjectRequest request);
 
-    ProjectResponse updateProduct(Long id, ProjectRequest request);
+    ProjectResponse updateProject(Long id, ProjectUpdateRequest request);
 
     void softDelete(Long id);
 

@@ -47,8 +47,7 @@ public class StripePaymentProcessor implements PaymentProcessor {
 
         Long userId = authUtil.getCurrentUserId();
 
-        User user = userRepository.findById(userId).orElseThrow(()->new ResourceNotFoundException("user",userId.toString()));
-
+        User user = getUser(userId);
         var params = SessionCreateParams.builder()
                 .addLineItem(
                         SessionCreateParams.LineItem.builder().setPrice(plan.getStripePriceId()).setQuantity(1L).build())
@@ -61,7 +60,7 @@ public class StripePaymentProcessor implements PaymentProcessor {
                                 .build()
                 )
                 .setSuccessUrl(frontendUrl + "/success.html?session_id={CHECKOUT_SESSION_ID}")
-                .setCancelUrl(frontendUrl + "/cancel.html?")
+                .setCancelUrl(frontendUrl + "/cancel.html")
                 .putMetadata("user_id",userId.toString())
                 .putMetadata("plan_id", plan.getId().toString());
         try {
@@ -138,7 +137,7 @@ public class StripePaymentProcessor implements PaymentProcessor {
             user.setStripeCustomerId(customerId);
             userRepository.save(user);
         }
-        subscriptionService.activateSubscription(userId,planId,subscriptionId,customerId);
+        subscriptionService.activateSubscription(userId,planId,subscriptionId);
     }
 
     private void handleCustomerSubscriptionUpdated(Subscription subscription) {
@@ -243,6 +242,17 @@ public class StripePaymentProcessor implements PaymentProcessor {
         if (subDetails == null) return null;
 
         return subDetails.getSubscription();
+
+            //Invoice
+            //   │
+            //   ▼
+            //Parent
+            //   │
+            //   ▼
+            //SubscriptionDetails
+            //   │
+            //   ▼
+            //Subscription ID
     }
 
 }

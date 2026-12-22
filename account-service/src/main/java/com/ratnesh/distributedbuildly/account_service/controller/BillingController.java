@@ -3,6 +3,7 @@ package com.ratnesh.distributedbuildly.account_service.controller;
 
 import com.ratnesh.distributedbuildly.account_service.dto.Subscription.*;
 import com.ratnesh.distributedbuildly.account_service.service.PaymentProcessor;
+import com.ratnesh.distributedbuildly.account_service.service.PlanService;
 import com.ratnesh.distributedbuildly.account_service.service.SubscriptionService;
 import com.stripe.exception.EventDataObjectDeserializationException;
 import com.stripe.exception.SignatureVerificationException;
@@ -20,6 +21,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -32,21 +34,27 @@ public class BillingController  {
 
     private final SubscriptionService subscriptionService;
     private final PaymentProcessor paymentProcessor;
+    private final PlanService planService;
+
+    @GetMapping("/plans")
+    public ResponseEntity<List<PlanResponse>> getAllPlans(){
+        return ResponseEntity.ok(planService.getAllPlans());
+    }
 
 
-    @GetMapping("/api/me/subscription")
+    @GetMapping("/me/subscription")
     public ResponseEntity<SubscriptionResponse> getMySubscription(){
         return ResponseEntity.ok(subscriptionService.getMySubscription());
     }
 
-    @PostMapping("/api/payments/checkout")
+    @PostMapping("/payments/checkout")
     public ResponseEntity<CheckoutResponse> createCheckoutResponse(
             @RequestBody @Valid CheckoutRequest request
     ){
         return ResponseEntity.ok(paymentProcessor.createCheckoutSessionUrl(request));
     }
 
-    @PostMapping("/api/payment/portal")
+    @PostMapping("/payments/portal")
     public ResponseEntity<PortalResponse> openCustomerPortal(){
         return ResponseEntity.ok(paymentProcessor.openCustomerPortal());
     }
@@ -83,7 +91,6 @@ public class BillingController  {
                 metadata = session.getMetadata();
             }
 
-            //pass to processor
             paymentProcessor.handleWebhookEvent(event.getType(),stripeObject,metadata);
             return ResponseEntity.ok().build();
 

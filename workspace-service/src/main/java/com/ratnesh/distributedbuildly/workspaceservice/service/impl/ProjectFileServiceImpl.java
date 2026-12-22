@@ -42,7 +42,6 @@ public class ProjectFileServiceImpl implements ProjectFileService {
     @Value("${minio.project-bucket}")
     private String projectBucket;
 
-    private static final String BUCKET_NAME = "projects";
 
 
     @Override
@@ -55,11 +54,15 @@ public class ProjectFileServiceImpl implements ProjectFileService {
 
     @Override
         public String getFileContent(Long projectId, String path) {
-            String objectName = projectId + "/" + path;
+            ProjectFile file = projectFileRepository
+                .findByProjectIdAndPath(projectId, path).orElseThrow(
+                () -> new ResourceNotFoundException("ProjectFile", path));
+
+            String objectName = file.getMinioObjectKey();
             try (
                     InputStream is = minioClient.getObject(
                             GetObjectArgs.builder()
-                                    .bucket(BUCKET_NAME)
+                                    .bucket(projectBucket)
                                     .object(objectName)
                                     .build())) {
 

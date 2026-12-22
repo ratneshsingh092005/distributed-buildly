@@ -55,4 +55,20 @@ public class ProjectMemberController {
         projectMemberService.removeProjectMember(projectId,memberId);
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/accept")
+    public ResponseEntity<Void> acceptInvitation(
+            @PathVariable Long projectId) {
+
+        projectMemberService.acceptInvitation(projectId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/decline")
+    public ResponseEntity<Void> declineInvitation(
+            @PathVariable Long projectId) {
+
+        projectMemberService.declineInvitation(projectId);
+        return ResponseEntity.noContent().build();
+    }
 }

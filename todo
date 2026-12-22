@@ -1,0 +1,26 @@
+stripe cli again setup
+/me in subscription change
+stripe payment processor code changes
+
+project member service
+✅ Remove unnecessary save() in updateMemberRole()
+✅ Prevent deleting the last owner
+✅ Prevent downgrading the last owner
+✅ Better ResourceNotFoundException in getAccessibleProjectById()
+✅ Add invitation accept/reject flow (if invitations are meant to be accepted later)
+✅ Add logging (optional)
+
+
+
+
+ Add caching later if /plans Stripe calls become a concern
+
+
+ STRIPE SYSTEM DESIGN TODO
+
+ [ ] Webhook idempotency
+ [ ] Checkout idempotency
+ [ ] Better payment failure handling
+ [ ] DB ↔ Stripe reconciliation
+ [ ] Harden webhook error/retry handling
+ [ ] Review transaction consistency

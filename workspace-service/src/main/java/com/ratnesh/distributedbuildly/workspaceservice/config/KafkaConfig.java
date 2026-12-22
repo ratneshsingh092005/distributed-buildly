@@ -8,11 +8,8 @@ import org.springframework.kafka.config.TopicBuilder;
 @Configuration
 public class KafkaConfig {
     @Bean
-    public NewTopic fileStorageRequestTopic() {
-        return TopicBuilder.name("file-store-responses")
-                .partitions(3)
-                .replicas(1)
-                .build();
+    public NewTopic fileStorageResponseTopic() {
+        return new NewTopic("file-store-responses",3, (short) 1);
     }
 
 

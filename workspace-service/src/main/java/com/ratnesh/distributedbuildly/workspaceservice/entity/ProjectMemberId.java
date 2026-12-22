@@ -1,18 +1,18 @@
 package com.ratnesh.distributedbuildly.workspaceservice.entity;
 
 import jakarta.persistence.Embeddable;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
+
+import java.io.Serializable;
 
 @Embeddable
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
+@EqualsAndHashCode
+public class ProjectMemberId implements Serializable {
 
-public class ProjectMemberId {
     Long projectId;
     Long userId;
 }

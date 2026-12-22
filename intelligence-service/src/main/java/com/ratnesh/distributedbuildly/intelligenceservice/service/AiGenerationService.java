@@ -4,5 +4,5 @@ import com.ratnesh.distributedbuildly.intelligenceservice.dto.chat.StreamRespons
 import reactor.core.publisher.Flux;
 
 public interface AiGenerationService {
-    Flux<StreamResponse> streamResponse(String userMessage, Long projectId);
+    Flux<StreamResponse> streamResponse(String userMessage, Long projectId, String authorization);
 }

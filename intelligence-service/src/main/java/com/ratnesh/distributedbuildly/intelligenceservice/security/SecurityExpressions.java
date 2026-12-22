@@ -1,7 +1,7 @@
+
 package com.ratnesh.distributedbuildly.intelligenceservice.security;
 
 import com.ratnesh.distributedbuildly.commonlib.enums.ProjectPermission;
-import com.ratnesh.distributedbuildly.commonlib.security.AuthUtil;
 import com.ratnesh.distributedbuildly.intelligenceservice.client.WorkspaceClient;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
@@ -14,38 +14,86 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class SecurityExpressions {
 
-    private final AuthUtil authUtil;
     private final WorkspaceClient workspaceClient;
 
-    private boolean hasPermission(Long projectId, ProjectPermission projectPermission) {
+    private boolean hasPermission(
+            Long projectId,
+            ProjectPermission projectPermission,
+            String authorization
+    ) {
+
         try {
-            return workspaceClient.checkPermission(projectId, projectPermission);
+            return workspaceClient.checkPermission(
+                    projectId,
+                    projectPermission,
+                    authorization
+            );
+
         } catch (FeignException.Unauthorized e) {
-            log.warn("Token expired or invalid during permission check for project: {}", projectId);
-            throw new CredentialsExpiredException("JWT token is expired or invalid");
-        } catch (FeignException e) {
-            log.error("Workspace-service failed during permission check: {}", e.getMessage());
+
+            throw new CredentialsExpiredException(
+                    "JWT token is expired or invalid",
+                    e
+            );
+
+        } catch (FeignException.Forbidden e) {
+
             return false;
+
+        } catch (FeignException e) {
+
+            log.error(
+                    "Workspace Service permission check failed. ProjectId: {}, Permission: {}, Status: {}",
+                    projectId,
+                    projectPermission,
+                    e.status(),
+                    e
+            );
+
+            throw new IllegalStateException(
+                    "Unable to verify project permission",
+                    e
+            );
         }
     }
 
-    public boolean canViewProject(Long projectId) {
-        return hasPermission(projectId, ProjectPermission.VIEW);
+    public boolean canViewProject(Long projectId, String authorization) {
+        return hasPermission(
+                projectId,
+                ProjectPermission.VIEW,
+                authorization
+        );
     }
 
-    public boolean canEditProject(Long projectId) {
-        return hasPermission(projectId, ProjectPermission.EDIT);
+    public boolean canEditProject(Long projectId, String authorization) {
+        return hasPermission(
+                projectId,
+                ProjectPermission.EDIT,
+                authorization
+        );
     }
 
-    public boolean canDeleteProject(Long projectId) {
-        return hasPermission(projectId, ProjectPermission.DELETE);
+    public boolean canDeleteProject(Long projectId, String authorization) {
+        return hasPermission(
+                projectId,
+                ProjectPermission.DELETE,
+                authorization
+        );
     }
 
-    public boolean canViewMembers(Long projectId) {
-        return hasPermission(projectId, ProjectPermission.VIEW_MEMBERS);
+    public boolean canViewMembers(Long projectId, String authorization) {
+        return hasPermission(
+                projectId,
+                ProjectPermission.VIEW_MEMBERS,
+                authorization
+        );
     }
 
-    public boolean canManageMembers(Long projectId) {
-        return hasPermission(projectId, ProjectPermission.MANAGE_MEMBERS);
+    public boolean canManageMembers(Long projectId, String authorization) {
+        return hasPermission(
+                projectId,
+                ProjectPermission.MANAGE_MEMBERS,
+                authorization
+        );
     }
 }

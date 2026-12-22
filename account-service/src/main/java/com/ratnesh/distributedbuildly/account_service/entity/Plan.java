@@ -22,7 +22,8 @@ public class Plan {
     String stripePriceId;
     Integer maxProjects;
     Integer maxTokensPerDay;
-    Integer maxPreviews;
+    Long price;       // Amount in smallest currency unit (paise for INR)
+    String currency;
     Boolean unlimitedAi;
     Boolean active;
 }

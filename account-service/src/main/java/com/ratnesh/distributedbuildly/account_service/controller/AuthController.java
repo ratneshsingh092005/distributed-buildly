@@ -7,6 +7,7 @@ import com.ratnesh.distributedbuildly.account_service.dto.auth.UserProfileRespon
 import com.ratnesh.distributedbuildly.account_service.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,9 +15,8 @@ import org.springframework.web.bind.annotation.*;
  @RequiredArgsConstructor
 
  @RequestMapping("/auth")
-
  public class AuthController {
-//    UserService userService;
+
 
      private final AuthService authService;
      @PostMapping("/signup")
@@ -29,10 +29,6 @@ import org.springframework.web.bind.annotation.*;
          return ResponseEntity.ok(authService.login(request));
      }
 
-   //     @GetMapping("/me")
-    //      public ResponseEntity<UserProfileResponse> getProfile(){
-    //         Long userId = 1L;
-    //         return ResponseEntity.ok(userService.getProfile(userId));
-    //         return null;
-    //     } TODO
+
+
  }
